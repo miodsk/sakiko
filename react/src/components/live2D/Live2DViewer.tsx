@@ -1,0 +1,66 @@
+import {useEffect, useRef} from "react";
+import {Live2DModel} from "untitled-pixi-live2d-engine/cubism-legacy";
+import {Application} from "pixi.js";
+
+interface Live2DViewerProps {
+    modelPath: string;
+    onModelReady?: (model: Live2DModel) => void;
+}
+
+export default function Live2DViewer({modelPath, onModelReady}: Live2DViewerProps) {
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        let app: Application | null = null;
+        let ro: ResizeObserver | null = null;
+
+        async function setup() {
+            try {
+                app = new Application();
+                await app.init({
+                    resizeTo: container as HTMLElement,
+                    preference: "webgl",
+                    autoDensity: true,
+                    resolution: window.devicePixelRatio,
+                    backgroundAlpha: 0,
+                });
+                container?.appendChild(app.canvas);
+
+                const model = await Live2DModel.from(modelPath);
+                model.anchor.set(0.5);
+                const baseScale = Math.min(app.screen.width, app.screen.height) / 600;
+                model.scale.set(baseScale);
+                model.position.set(app.screen.width / 2, app.screen.height / 2);
+                app.stage.addChild(model);
+
+                onModelReady?.(model);
+
+                ro = new ResizeObserver(() => {
+                    const rect = container?.getBoundingClientRect();
+                    if (rect && rect.width && rect.height && app && model) {
+                        const s = Math.min(rect.width, rect.height) / 1600;
+                        model.scale.set(s);
+                        model.position.set(rect.width / 2, rect.height / 2);
+                    }
+                });
+                ro.observe(container as HTMLElement);
+            } catch (err) {
+                console.error("Live2D initialization failed:", err);
+            }
+        }
+
+        setup();
+
+        return () => {
+            if (ro) ro.disconnect();
+            if (app) {
+                app.destroy(true, {children: true});
+            }
+        };
+    }, [modelPath, onModelReady]);
+
+    return <div ref={containerRef} className="w-full h-full"/>;
+}
