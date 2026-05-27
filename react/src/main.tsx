@@ -9,8 +9,8 @@ import {Live2DPlugin} from 'untitled-pixi-live2d-engine'
 
 extensions.add(Live2DPlugin)
 createRoot(document.getElementById('root')!).render(
-    <CopilotKit publicApiKey="ck_pub_21ba223a2311797e0ad0cc12f70b7861"
-                runtimeUrl={"http://localhost:4002/api/copilotkit"} agent={'sakiko'} useSingleEndpoint={false}>
+    <CopilotKit
+        runtimeUrl={"http://localhost:4002/api/copilotkit"} agent={'sakiko'} useSingleEndpoint={false}>
         <RouterProvider router={router}/>
     </CopilotKit>
 )
