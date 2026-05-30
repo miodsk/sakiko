@@ -38,12 +38,14 @@ export default function Live2DViewer({modelPath, onModelReady}: Live2DViewerProp
 
                 onModelReady?.(model);
 
-                ro = new ResizeObserver(() => {
-                    const rect = container?.getBoundingClientRect();
-                    if (rect && rect.width && rect.height && app && model) {
-                        const s = Math.min(rect.width, rect.height) / 1600;
+                ro = new ResizeObserver((entries) => {
+                    const entry = entries[0];
+                    if (!entry || !app || !model) return;
+                    const {width, height} = entry.contentRect;
+                    if (width && height) {
+                        const s = Math.min(width, height) / 1600;
                         model.scale.set(s);
-                        model.position.set(rect.width / 2, rect.height / 2);
+                        model.position.set(width / 2, height / 2);
                     }
                 });
                 ro.observe(container as HTMLElement);

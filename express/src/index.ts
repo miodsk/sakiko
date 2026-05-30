@@ -29,13 +29,32 @@ app.use((req, res, next) => {
 })
 
 app.get("/threads", (req, res) => {
-    const threads = runner.listThreads()
-    res.json({threads: threads.map((t) => t.id)})
+    try {
+        const threads = runner.listThreads()
+        res.json({threads: threads.map((t) => ({id: t.id, title: t.title}))})
+    } catch (e) {
+        res.status(500).json({error: e instanceof Error ? e.message : String(e)})
+    }
+})
+
+app.put("/threads/:threadId/title", (req, res) => {
+    try {
+        const {title} = req.body
+        if (!title) return res.status(400).json({error: "title is required"})
+        runner.updateThreadTitle(req.params.threadId, title)
+        res.json({updated: req.params.threadId, title})
+    } catch (e) {
+        res.status(500).json({error: e instanceof Error ? e.message : String(e)})
+    }
 })
 
 app.delete("/threads/:threadId", (req, res) => {
-    runner.deleteThread(req.params.threadId)
-    res.json({deleted: req.params.threadId})
+    try {
+        runner.deleteThread(req.params.threadId)
+        res.json({deleted: req.params.threadId})
+    } catch (e) {
+        res.status(500).json({error: e instanceof Error ? e.message : String(e)})
+    }
 })
 
 app.use(

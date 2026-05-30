@@ -1,21 +1,73 @@
-import {CopilotSidebar, useFrontendTool} from "@copilotkit/react-core/v2";
+import {CopilotSidebar, CopilotChat, useFrontendTool, useInterrupt, useRenderTool} from "@copilotkit/react-core/v2";
 import {z} from "zod";
-import {useRef, useEffect} from "react";
+import {useRef} from "react";
 import {Live2DModel} from "untitled-pixi-live2d-engine/cubism-legacy";
 import Live2DViewer from "../components/live2D/Live2DViewer";
 import Live2DControls from "../components/live2D/Live2DControls";
+import {BashConfirm} from "../components/copilotkit/BashConfirm";
+import {TodoList, TodoUpdate} from "../components/copilotkit/TodoRenderer";
 import {useUserStore} from "../store/userStore";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {Button} from "@/components/ui/button";
-import {Trash2} from "lucide-react";
 
 export default function Home() {
     const modelRef = useRef<Live2DModel | null>(null);
-    const {threadId, threads, setThreadId, fetchThreads, deleteThread} = useUserStore();
+    const {threadId} = useUserStore();
 
-    useEffect(() => {
-        fetchThreads();
-    }, []);
+    useInterrupt({
+        agentId: "sakiko",
+        render: ({event, resolve}) => (
+            <BashConfirm
+                open={true}
+                command={event.value.command}
+                onApprove={() => resolve({approved: true})}
+                onReject={() => resolve({approved: false})}
+            />
+        ),
+    });
+
+    useRenderTool({
+        name: "write_todo",
+        agentId: "sakiko",
+        parameters: z.object({
+            todos: z.array(z.object({
+                id: z.string().optional(),
+                content: z.string(),
+                status: z.string().optional(),
+            })),
+        }),
+        render: ({parameters, status, result}) => {
+            if (status === "inProgress") return <div className="text-sm text-muted-foreground">创建任务列表...</div>;
+            if (status === "complete") {
+                try {
+                    const data = JSON.parse(result);
+                    if (data.todos) return <TodoList todos={data.todos}/>;
+                } catch { /* empty */
+                }
+            }
+            return <TodoList todos={parameters.todos}/>;
+        },
+    });
+
+    useRenderTool({
+        name: "update_todo_status",
+        agentId: "sakiko",
+        parameters: z.object({
+            todo_id: z.string(),
+            status: z.enum(["pending", "in_progress", "completed"]),
+        }),
+        render: ({parameters, status, result}) => {
+            if (status === "inProgress") return <div className="text-sm text-muted-foreground">更新任务状态...</div>;
+            if (status === "complete") {
+                try {
+                    const data = JSON.parse(result);
+                    return <TodoUpdate todo_id={data.todo_id} status={data.status}/>;
+                } catch {
+
+                }
+            }
+            return <TodoUpdate todo_id={parameters.todo_id} status={parameters.status}/>;
+        },
+    });
+
     useFrontendTool({
         name: "playMotion",
         description: "播放live2D人物动作",
@@ -51,6 +103,8 @@ export default function Home() {
                     input: {
                         text, voice: defaultVoice, format: "wav",
                         sample_rate: 24000,
+                        language_hints: ['zh'
+                        ]
                     },
                 }),
             });
@@ -70,35 +124,6 @@ export default function Home() {
                     modelPath="mask/model.json"
                     onModelReady={(m) => (modelRef.current = m)}
                 />
-                <Live2DControls modelRef={modelRef}/>
-            </div>
-            <div className="fixed top-2 right-80 z-50 flex items-center gap-2">
-                <Select
-                    value={threadId || "__new__"}
-                    onValueChange={(v) => setThreadId(v === "__new__" ? null : v)}
-                >
-                    <SelectTrigger className="w-48 h-8 text-xs bg-white/90 shadow-md">
-                        <SelectValue placeholder="新建对话"/>
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                        <SelectItem value="__new__">新建对话</SelectItem>
-                        {threads.map((id) => (
-                            <SelectItem key={id} value={id}>
-                                {id.slice(0, 8)}...
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                {threadId && (
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 bg-white/90 shadow-md"
-                        onClick={() => deleteThread(threadId)}
-                    >
-                        <Trash2 className="h-4 w-4 text-destructive"/>
-                    </Button>
-                )}
             </div>
             <CopilotSidebar
                 threadId={threadId || undefined}

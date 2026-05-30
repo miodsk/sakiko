@@ -17,6 +17,7 @@ interface ConnectRequest {
 interface ThreadRecord {
     id: string
     name: string | null
+    title: string | null
     agentId: string
     archived: boolean
     createdAt: string
@@ -49,6 +50,7 @@ export class SQLiteAgentRunner extends AgentRunner {
                 thread_id TEXT PRIMARY KEY,
                 agent_id TEXT NOT NULL,
                 name TEXT,
+                title TEXT,
                 archived INTEGER DEFAULT 0,
                 created_at TEXT DEFAULT (datetime('now')),
                 updated_at TEXT DEFAULT (datetime('now'))
@@ -188,7 +190,7 @@ export class SQLiteAgentRunner extends AgentRunner {
     listThreads(): ThreadRecord[] {
         const rows = this.db
             .prepare(
-                `SELECT thread_id, agent_id, name, archived, created_at, updated_at
+                `SELECT thread_id, agent_id, name, title, archived, created_at, updated_at
                  FROM threads
                  WHERE archived = 0
                  ORDER BY updated_at DESC`
@@ -198,6 +200,7 @@ export class SQLiteAgentRunner extends AgentRunner {
         return rows.map((row) => ({
             id: row.thread_id,
             name: row.name,
+            title: row.title || null,
             agentId: row.agent_id,
             archived: !!row.archived,
             createdAt: row.created_at,
@@ -252,6 +255,10 @@ export class SQLiteAgentRunner extends AgentRunner {
             this.db.prepare("DELETE FROM threads WHERE thread_id = ?").run(threadId)
         })
         transaction()
+    }
+
+    updateThreadTitle(threadId: string, title: string): void {
+        this.db.prepare("UPDATE threads SET title = ?, updated_at = datetime('now') WHERE thread_id = ?").run(title, threadId)
     }
 
     private ensureThread(threadId: string, agentId: string): void {
